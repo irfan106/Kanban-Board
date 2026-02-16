@@ -12,7 +12,7 @@ import pHigh from '../assets/sig-high.png';
 import pMed from '../assets/sig-med.png';
 import pLow from '../assets/sig-low.png';
 
-function Card({ id, title, tag, priority, avatar, status }) {
+function Card({ id, title, tag, priority, avatar, status, onEdit, onDelete }) {
   const getStatusIcon = (status) => {
     switch (status) {
       case 'Backlog':
@@ -36,7 +36,7 @@ function Card({ id, title, tag, priority, avatar, status }) {
         <div className="task-id">{id}</div>
         <div className="task-avatar">{avatar}</div>
       </div>
-      <div className='status-icon'>
+      <div className='task-title-row'>
         {getStatusIcon(status)}
         <div className="task-title">{title}</div>
       </div>
@@ -72,6 +72,14 @@ function Card({ id, title, tag, priority, avatar, status }) {
           </div>
           <span className="task-tag-text">{tag}</span>
         </div>
+      </div>
+      <div className="task-actions">
+        <button type="button" draggable={false} className="card-action-btn" onClick={onEdit}>
+          Edit
+        </button>
+        <button type="button" draggable={false} className="card-action-btn danger" onClick={onDelete}>
+          Delete
+        </button>
       </div>
     </div>
   );

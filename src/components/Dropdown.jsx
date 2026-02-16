@@ -9,7 +9,6 @@ const Dropdown = ({ label, options, selectedValue, onChange }) => {
         onChange={(e) => onChange(e.target.value)}
         value={selectedValue}
       >
-        <option value="status">Default</option>
         {options.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

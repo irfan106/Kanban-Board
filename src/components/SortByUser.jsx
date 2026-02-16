@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faSlidersH, faChevronDown, faAdd, faEllipsis } from '@fortawesome/free-solid-svg-icons';
 import Dropdown from './Dropdown';
 
-const SortByUser = ({ tickets, users, showFilterPopup, setShowFilterPopup, setGroupBy, setSortBy, sortBy }) => {
+const SortByUser = ({ tickets, users, groupBy, showFilterPopup, setShowFilterPopup, setGroupBy, setSortBy, sortBy }) => {
   const popupRef = useRef(null);
 
   useEffect(() => {
@@ -85,7 +85,7 @@ const SortByUser = ({ tickets, users, showFilterPopup, setShowFilterPopup, setGr
                 { label: 'User', value: 'user' },
                 { label: 'Priority', value: 'priority' },
               ]}
-              selectedValue={setGroupBy}
+              selectedValue={groupBy}
               onChange={(value) => setGroupBy(value)}
             />
             <Dropdown

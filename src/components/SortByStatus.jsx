@@ -14,7 +14,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import Dropdown from './Dropdown';
 
-const SortByStatus = ({ tickets, setGroupBy, sortBy, setSortBy, users }) => {
+const SortByStatus = ({ tickets, groupBy, setGroupBy, sortBy, setSortBy, users }) => {
   const [showFilterPopup, setShowFilterPopup] = useState(false);
   const buttonRef = useRef(null);
   const popupRef = useRef(null);
@@ -138,7 +138,7 @@ const SortByStatus = ({ tickets, setGroupBy, sortBy, setSortBy, users }) => {
                 { label: 'User', value: 'user' },
                 { label: 'Priority', value: 'priority' },
               ]}
-              selectedValue={setGroupBy}
+              selectedValue={groupBy}
               onChange={(value) => setGroupBy(value)}
             />
             <Dropdown

@@ -7,7 +7,7 @@ import pMed from '../assets/sig-med.png';
 import pLow from '../assets/sig-low.png';
 import Dropdown from './Dropdown';
 
-const SortByPriority = ({ tickets, users, showFilterPopup, setShowFilterPopup, setGroupBy, setSortBy, sortBy }) => {
+const SortByPriority = ({ tickets, users, groupBy, showFilterPopup, setShowFilterPopup, setGroupBy, setSortBy, sortBy }) => {
   const popupRef = useRef(null);
 
   useEffect(() => {
@@ -121,7 +121,7 @@ const SortByPriority = ({ tickets, users, showFilterPopup, setShowFilterPopup, s
                 { label: 'User', value: 'user' },
                 { label: 'Priority', value: 'priority' },
               ]}
-              selectedValue={setGroupBy}
+              selectedValue={groupBy}
               onChange={(value) => setGroupBy(value)}
             />
             <Dropdown
