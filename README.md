@@ -2,7 +2,7 @@
 
 A kanban board for small teams that runs entirely in the browser. Plan work, assign it, track due dates and see how the week is going, with no account or server.
 
-**[Open the live demo](https://quicksell-kanban-board-irfan.netlify.app)**
+**[Open the live demo](https://kanban-board-irfan.netlify.app)**
 
 ![Board with tickets grouped by status](docs/screenshots/board.png)
 
