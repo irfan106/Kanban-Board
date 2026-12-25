@@ -1,70 +1,81 @@
-# Getting Started with Create React App
+# Kanban Board
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+A kanban board for small teams that runs entirely in the browser. Plan work, assign it, track due dates and see how the week is going, with no account or server.
 
-## Available Scripts
+**[Open the live demo](https://quicksell-kanban-board-irfan.netlify.app)**
 
-In the project directory, you can run:
+![Board with tickets grouped by status](docs/screenshots/board.png)
 
-### `npm start`
+## Features
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+**Board**
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+- Group tickets by status, assignee or priority
+- Drag and drop, with a line showing where the ticket will land
+- Sort by manual order, priority, due date or title
+- Search, and filter by person, priority, tag or due date
+- Set a ticket limit on a column, or collapse it
+- Undo for creating, editing, moving and deleting tickets
 
-### `npm test`
+**Tickets**
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+- Due dates that show when work is late, due today or due tomorrow
+- Checklists, with progress shown on the card
+- Notes, tags and an activity history of what changed and when
 
-### `npm run build`
+![Ticket panel with a checklist and activity history](docs/screenshots/ticket.png)
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+**Insights**
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+- Tickets finished each week and the typical time to finish
+- Open tickets by person, tickets by status, and an overdue list
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+![Insights page with weekly and per-person charts](docs/screenshots/insights.png)
 
-### `npm run eject`
+**People and data**
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+- Add, rename and remove people. Removing someone hands their tickets to a person you choose.
+- Export the board to a JSON file and import it on another computer
+- Restore the sample tickets at any time
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+## Keyboard shortcuts
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+| Key | Action |
+| --- | --- |
+| `N` | New ticket |
+| `/` | Search |
+| `Enter` | Open the focused ticket |
+| `Shift` + `←` or `→` | Move the focused ticket one column left or right |
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+## Run it locally
 
-## Learn More
+You need [Node.js](https://nodejs.org) and npm. Clone this repository, then run these in its folder:
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+```bash
+npm install
+npm start
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+The board opens at http://localhost:3000.
 
-### Code Splitting
+| Command | What it does |
+| --- | --- |
+| `npm test` | Runs the tests |
+| `npm run build` | Builds the site into `build/` |
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+## Where your data lives
 
-### Analyzing the Bundle Size
+The board is saved in your browser and never sent anywhere. That also means it is not shared: each browser has its own board. To move one, export it from the menu and import it in the other browser.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+The menu also lets you keep the board only until the tab is closed.
 
-### Making a Progressive Web App
+## Built with
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+React 18 and Create React App, with React Testing Library for tests. The styling, icons and charts are plain CSS and SVG, with no UI or chart library.
 
-### Advanced Configuration
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
-
-### Deployment
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
-
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+```
+src/
+  components/   Board, ticket panel, people, insights
+  utils/        Moving, filtering, dates, history, storage
+  data/         Sample tickets
+```
