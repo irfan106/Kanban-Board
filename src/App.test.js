@@ -127,3 +127,44 @@ test("insights lead back to the matching tickets", () => {
   fireEvent.click(screen.getByRole("button", { name: /Fix dashboard totals/ }));
   expect(screen.getByRole("heading", { name: "KB-102" })).toBeInTheDocument();
 });
+
+test("switching storage moves the board and leaves no copy behind", () => {
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Board menu" }));
+  fireEvent.change(screen.getByLabelText("Keep this board"), { target: { value: "session" } });
+  expect(localStorage.getItem("kanban:v1")).toBeNull();
+  expect(JSON.parse(sessionStorage.getItem("kanban:v1")).tickets).toHaveLength(14);
+
+  fireEvent.change(screen.getByLabelText("Keep this board"), { target: { value: "local" } });
+  expect(sessionStorage.getItem("kanban:v1")).toBeNull();
+  expect(JSON.parse(localStorage.getItem("kanban:v1")).tickets).toHaveLength(14);
+});
+
+test("a person whose id matches a built-in object property keeps their tickets", () => {
+  localStorage.setItem(
+    "kanban:v1",
+    JSON.stringify({
+      tickets: [
+        {
+          id: "KB-1",
+          title: "Stay",
+          tag: "Ops",
+          userId: "constructor",
+          status: "Todo",
+          priority: 1,
+        },
+      ],
+      users: [
+        { id: "constructor", name: "Asha" },
+        { id: "u2", name: "Ben" },
+      ],
+      boardSettings: { groupBy: "user" },
+    }),
+  );
+  render(<App />);
+  fireEvent.click(screen.getByRole("button", { name: "Manage people" }));
+  fireEvent.click(screen.getByRole("button", { name: "Remove Ben" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(screen.queryByRole("region", { name: "Ben" })).not.toBeInTheDocument();
+  expect(within(column("Asha")).getByText("Stay")).toBeInTheDocument();
+});

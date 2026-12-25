@@ -83,7 +83,8 @@ const PeopleDrawer = ({ users, tickets, onClose, onSave }) => {
 
     onSave({
       users: team.map(({ id, name, tone }) => ({ id, name: name.trim(), tone })),
-      moves: Object.fromEntries(
+      // A Map, because ids can come from an imported file.
+      moves: new Map(
         people
           .filter((person) => person.removed)
           .map((person) => [person.id, getMoveTarget(person)]),

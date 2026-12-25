@@ -18,6 +18,7 @@ import {
   getPersistenceMode,
   loadBoardState,
   parseBoardFile,
+  resetBoardState,
   saveBoardState,
   serializeBoard,
   setPersistenceMode,
@@ -188,19 +189,23 @@ const KanbanBoard = () => {
 
     const everyone = [...nextUsers, ...users];
     const nextTickets = tickets.map((ticket) =>
-      moves[ticket.userId]
-        ? recordChanges(ticket, { ...ticket, userId: moves[ticket.userId] }, everyone)
+      moves.has(ticket.userId)
+        ? recordChanges(ticket, { ...ticket, userId: moves.get(ticket.userId) }, everyone)
         : ticket,
     );
     // A filter on someone who left would hide everything.
-    setFilters((prev) => ({ ...prev, users: prev.users.filter((id) => !moves[id]) }));
+    setFilters((prev) => ({ ...prev, users: prev.users.filter((id) => !moves.has(id)) }));
     commit({ users: nextUsers, tickets: nextTickets }, "Updated people");
   };
 
   const handleSetStorageMode = (mode) => {
-    // Copy the current board over before switching storage.
+    if (mode === storageMode) {
+      return;
+    }
+    // Move the board: copy it over, then clear the old place so nothing is left behind.
     saveBoardState(boardState, mode);
     setPersistenceMode(mode);
+    resetBoardState(storageMode);
     setStorageMode(mode);
   };
 
