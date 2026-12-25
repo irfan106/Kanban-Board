@@ -1,374 +1,339 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
-import Avatar from "react-avatar";
-import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faChevronDown, faPlus, faSlidersH } from "@fortawesome/free-solid-svg-icons";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./KanbanBoard.css";
-import Dropdown from "./Dropdown";
+import BoardHeader from "./BoardHeader";
 import BoardView from "./BoardView";
+import InsightsView from "./InsightsView";
+import PeopleDrawer from "./PeopleDrawer";
 import TicketModal from "./TicketModal";
-import { groupTickets, sortTickets } from "../utils/boardHelpers";
+import Toast from "./Toast";
 import {
+  applyGroupValue,
+  EMPTY_FILTERS,
+  filterTickets,
+  hasActiveFilters,
+  moveTicket,
+} from "../utils/boardHelpers";
+import {
+  createSeedBoardState,
   getPersistenceMode,
   loadBoardState,
+  parseBoardFile,
   saveBoardState,
+  serializeBoard,
   setPersistenceMode,
-  STORAGE_MODES,
 } from "../utils/boardStorage";
+import { toISODate } from "../utils/dates";
+import { createdEntry, recordChanges } from "../utils/history";
 
 const getNextTicketId = (tickets) => {
   const maxNumber = tickets.reduce((maxId, ticket) => {
-    const match = ticket.id.match(/^QK-(\d+)$/);
-    if (!match) {
-      return maxId;
-    }
-    return Math.max(maxId, Number(match[1]));
+    const match = ticket.id.match(/^KB-(\d+)$/);
+    return match ? Math.max(maxId, Number(match[1])) : maxId;
   }, 100);
 
-  return `QK-${maxNumber + 1}`;
+  return `KB-${maxNumber + 1}`;
 };
 
-const applyColumnGroupValue = (ticket, groupBy, columnValue) => {
-  if (groupBy === "status") {
-    return { ...ticket, status: columnValue };
-  }
-  if (groupBy === "priority") {
-    return { ...ticket, priority: Number(columnValue) };
-  }
-  if (groupBy === "user") {
-    return { ...ticket, userId: columnValue };
-  }
-  return ticket;
-};
-
-const toTitleCase = (value) => {
-  if (!value) {
-    return "";
-  }
-  return value.charAt(0).toUpperCase() + value.slice(1);
-};
+// The view lives in the address, so Back, reload and bookmarks work.
+const getView = () => (window.location.hash === "#insights" ? "insights" : "board");
 
 const KanbanBoard = () => {
+  const [view, setView] = useState(getView);
   const [storageMode, setStorageMode] = useState(() => getPersistenceMode());
   const [boardState, setBoardState] = useState(() => loadBoardState(getPersistenceMode()));
-  const [showFilterPopup, setShowFilterPopup] = useState(false);
-  const [ticketModalState, setTicketModalState] = useState({
-    open: false,
-    mode: "create",
-    initialValues: null,
-    ticketId: null,
-  });
-  const buttonRef = useRef(null);
-  const popupRef = useRef(null);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  // null when closed, otherwise { ticketId, initialValues, history }; ticketId is null for a new ticket.
+  const [editor, setEditor] = useState(null);
+  const [isPeopleOpen, setIsPeopleOpen] = useState(false);
+  const [toast, setToast] = useState(null);
+  const searchRef = useRef(null);
+
+  const { tickets, users, boardSettings } = boardState;
+  const { groupBy, sortBy, limits, collapsed } = boardSettings;
+
+  const tags = useMemo(
+    () => [...new Set(tickets.map((ticket) => ticket.tag).filter(Boolean))].sort(),
+    [tickets],
+  );
+  const visibleTickets = useMemo(
+    () => filterTickets(tickets, users, filters),
+    [tickets, users, filters],
+  );
+  const isFiltered = hasActiveFilters(filters);
 
   useEffect(() => {
     saveBoardState(boardState, storageMode);
   }, [boardState, storageMode]);
 
   useEffect(() => {
-    const handleOutsideClick = (event) => {
-      if (
-        popupRef.current &&
-        !popupRef.current.contains(event.target) &&
-        buttonRef.current &&
-        !buttonRef.current.contains(event.target)
-      ) {
-        setShowFilterPopup(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleOutsideClick);
-
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-    };
+    const handleHashChange = () => setView(getView());
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
   }, []);
 
-  const usersWithAvatars = useMemo(
-    () =>
-      boardState.users.map((user) => ({
-        ...user,
-        avatar: <Avatar name={user.name} size="25" round />,
-      })),
-    [boardState.users]
-  );
+  const showOnBoard = (nextFilters) => {
+    setFilters({ ...EMPTY_FILTERS, ...nextFilters });
+    window.location.hash = "board";
+  };
 
-  const handleSetGroupBy = (value) => {
-    setShowFilterPopup(false);
+  const dismissToast = useCallback(() => setToast(null), []);
+
+  const updateSettings = (changes) =>
     setBoardState((prev) => ({
       ...prev,
-      boardSettings: {
-        ...prev.boardSettings,
-        groupBy: value,
-      },
+      boardSettings: { ...prev.boardSettings, ...changes },
     }));
+
+  // Every change to the board's content goes through here, so every one can be undone.
+  const commit = (changes, message, { sticky = false } = {}) => {
+    const undo = { tickets, users };
+    setBoardState((prev) => ({ ...prev, ...changes }));
+    setToast({ id: Date.now(), message, undo, sticky });
   };
 
-  const handleSetSortBy = (value) => {
-    setShowFilterPopup(false);
-    setBoardState((prev) => ({
-      ...prev,
-      boardSettings: {
-        ...prev.boardSettings,
-        sortBy: value,
-      },
-    }));
+  const showError = (message) => setToast({ id: Date.now(), message, isError: true, sticky: true });
+
+  const handleUndo = () => {
+    const { undo } = toast;
+    setBoardState((prev) => ({ ...prev, ...undo }));
+    setToast(null);
   };
 
-  const handleSetStorageMode = (value) => {
-    if (value !== STORAGE_MODES.LOCAL && value !== STORAGE_MODES.SESSION) {
-      return;
-    }
-
-    if (value === storageMode) {
-      setShowFilterPopup(false);
-      return;
-    }
-
-    // Keep current board state when switching storage providers.
-    saveBoardState(boardState, value);
-    setPersistenceMode(value);
-    setStorageMode(value);
-    setBoardState(loadBoardState(value));
-    setShowFilterPopup(false);
-  };
-
-  const openCreateModal = (columnValue) => {
-    const defaultUser = boardState.users[0]?.id || "";
+  const openCreate = (columnValue) => {
     const defaults = {
       title: "",
+      description: "",
       tag: "",
-      userId: defaultUser,
+      userId: users[0]?.id || "",
       status: "Todo",
       priority: 2,
+      dueDate: "",
+      checklist: [],
     };
-    const columnAdjusted = applyColumnGroupValue(defaults, groupBy, columnValue);
-
-    setTicketModalState({
-      open: true,
-      mode: "create",
-      initialValues: columnAdjusted,
+    setEditor({
       ticketId: null,
+      initialValues:
+        columnValue === undefined ? defaults : applyGroupValue(defaults, groupBy, columnValue),
     });
   };
 
-  const openEditModal = (ticketId) => {
-    const ticket = boardState.tickets.find((item) => item.id === ticketId);
-    if (!ticket) {
-      return;
+  const openEdit = (ticketId) => {
+    const ticket = tickets.find((item) => item.id === ticketId);
+    if (ticket) {
+      const { id, history, ...initialValues } = ticket;
+      setEditor({ ticketId, initialValues, history });
     }
-
-    setTicketModalState({
-      open: true,
-      mode: "edit",
-      initialValues: {
-        title: ticket.title,
-        tag: ticket.tag,
-        userId: ticket.userId,
-        status: ticket.status,
-        priority: ticket.priority,
-      },
-      ticketId,
-    });
   };
 
-  const closeModal = () => {
-    setTicketModalState({
-      open: false,
-      mode: "create",
-      initialValues: null,
-      ticketId: null,
-    });
-  };
+  const closeEditor = () => setEditor(null);
 
-  const handleSubmitTicket = (formValues) => {
-    if (ticketModalState.mode === "create") {
-      setBoardState((prev) => ({
-        ...prev,
-        tickets: [
-          ...prev.tickets,
-          {
-            id: getNextTicketId(prev.tickets),
-            ...formValues,
-          },
-        ],
-      }));
-    }
-
-    if (ticketModalState.mode === "edit" && ticketModalState.ticketId) {
-      setBoardState((prev) => ({
-        ...prev,
-        tickets: prev.tickets.map((ticket) =>
-          ticket.id === ticketModalState.ticketId ? { ...ticket, ...formValues } : ticket
-        ),
-      }));
-    }
-
-    closeModal();
-  };
-
-  const handleDeleteTicket = (ticketId) => {
-    const confirmed = window.confirm("Delete this ticket permanently?");
-    if (!confirmed) {
-      return;
-    }
-
-    setBoardState((prev) => ({
-      ...prev,
-      tickets: prev.tickets.filter((ticket) => ticket.id !== ticketId),
-    }));
-  };
-
-  const handleMoveTicket = ({ ticketId, toColumnValue, toIndex }) => {
-    setBoardState((prev) => {
-      const ticketMap = new Map(prev.tickets.map((ticket) => [ticket.id, ticket]));
-      const movingTicket = ticketMap.get(ticketId);
-
-      if (!movingTicket) {
-        return prev;
-      }
-
-      const columns = groupTickets(prev.tickets, prev.users, groupBy).map((column) => ({
-        ...column,
-        tickets: sortTickets(column.tickets, sortBy),
-      }));
-
-      const idsByColumn = new Map(
-        columns.map((column) => [String(column.value), column.tickets.map((ticket) => ticket.id)])
-      );
-
-      idsByColumn.forEach((ids, key) => {
-        idsByColumn.set(
-          key,
-          ids.filter((id) => id !== ticketId)
+  const handleSubmitTicket = (values) => {
+    if (editor.ticketId) {
+      const before = tickets.find((ticket) => ticket.id === editor.ticketId);
+      const after = recordChanges(before, { ...before, ...values }, users);
+      if (after !== before) {
+        commit(
+          { tickets: tickets.map((ticket) => (ticket === before ? after : ticket)) },
+          `Saved ${editor.ticketId}`,
         );
-      });
-
-      const destinationKey = String(toColumnValue);
-      const destinationIds = idsByColumn.get(destinationKey);
-      if (!destinationIds) {
-        return prev;
       }
-
-      const targetIndex = Math.max(0, Math.min(toIndex, destinationIds.length));
-      destinationIds.splice(targetIndex, 0, ticketId);
-
-      ticketMap.set(ticketId, applyColumnGroupValue(movingTicket, groupBy, toColumnValue));
-
-      const orderedIds = columns.flatMap((column) => idsByColumn.get(String(column.value)) || []);
-      const seen = new Set();
-      const nextTickets = [];
-
-      orderedIds.forEach((id) => {
-        if (!seen.has(id) && ticketMap.has(id)) {
-          nextTickets.push(ticketMap.get(id));
-          seen.add(id);
-        }
-      });
-
-      prev.tickets.forEach((ticket) => {
-        if (!seen.has(ticket.id) && ticketMap.has(ticket.id)) {
-          nextTickets.push(ticketMap.get(ticket.id));
-          seen.add(ticket.id);
-        }
-      });
-
-      return {
-        ...prev,
-        tickets: nextTickets,
+    } else {
+      const ticket = {
+        id: getNextTicketId(tickets),
+        ...values,
+        history: [createdEntry(values.status)],
       };
-    });
+      const isHidden = filterTickets([ticket], users, filters).length === 0;
+      commit(
+        { tickets: [...tickets, ticket] },
+        `Created ${ticket.id}${isHidden ? ". Your filters are hiding it." : ""}`,
+      );
+    }
+    closeEditor();
   };
 
-  const groupBy = boardState.boardSettings.groupBy;
-  const sortBy = boardState.boardSettings.sortBy;
-  const totalTickets = boardState.tickets.length;
-  const lastUpdatedLabel = boardState.lastUpdated
-    ? new Date(boardState.lastUpdated).toLocaleString()
-    : "Not available";
-  const storageModeLabel = storageMode === STORAGE_MODES.SESSION ? "Session storage" : "Local storage";
-  const groupByLabel = toTitleCase(groupBy);
-  const sortByLabel = toTitleCase(sortBy);
+  const handleDeleteTicket = () => {
+    const { ticketId } = editor;
+    commit({ tickets: tickets.filter((ticket) => ticket.id !== ticketId) }, `Deleted ${ticketId}`);
+    closeEditor();
+  };
+
+  const handleMoveTicket = ({ ticketId, toColumn, beforeId }) => {
+    const next = moveTicket(tickets, {
+      ticketId,
+      groupBy,
+      sortBy,
+      toValue: toColumn.value,
+      beforeId,
+    });
+    if (next !== tickets) {
+      const before = tickets.find((ticket) => ticket.id === ticketId);
+      const withHistory = next.map((ticket) =>
+        ticket.id === ticketId ? recordChanges(before, ticket, users) : ticket,
+      );
+      commit({ tickets: withHistory }, `Moved ${ticketId} to ${toColumn.title}`);
+    }
+  };
+
+  const handleSavePeople = ({ users: nextUsers, moves }) => {
+    const isSame =
+      nextUsers.length === users.length &&
+      nextUsers.every(
+        (user, index) => user.id === users[index].id && user.name === users[index].name,
+      );
+    setIsPeopleOpen(false);
+    if (isSame) {
+      return;
+    }
+
+    const everyone = [...nextUsers, ...users];
+    const nextTickets = tickets.map((ticket) =>
+      moves[ticket.userId]
+        ? recordChanges(ticket, { ...ticket, userId: moves[ticket.userId] }, everyone)
+        : ticket,
+    );
+    // A filter on someone who left would hide everything.
+    setFilters((prev) => ({ ...prev, users: prev.users.filter((id) => !moves[id]) }));
+    commit({ users: nextUsers, tickets: nextTickets }, "Updated people");
+  };
+
+  const handleSetStorageMode = (mode) => {
+    // Copy the current board over before switching storage.
+    saveBoardState(boardState, mode);
+    setPersistenceMode(mode);
+    setStorageMode(mode);
+  };
+
+  const handleExport = () => {
+    const url = URL.createObjectURL(
+      new Blob([serializeBoard(boardState)], { type: "application/json" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `kanban-board-${toISODate(new Date())}.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = async (file) => {
+    try {
+      const board = parseBoardFile(await file.text());
+      setFilters(EMPTY_FILTERS);
+      commit(
+        board,
+        `Imported ${board.tickets.length} ${board.tickets.length === 1 ? "ticket" : "tickets"}`,
+        { sticky: true },
+      );
+    } catch (error) {
+      showError(error.message);
+    }
+  };
+
+  const handleReset = () => {
+    if (window.confirm("Replace every ticket on this board with the sample tickets?")) {
+      const seed = createSeedBoardState();
+      setFilters(EMPTY_FILTERS);
+      commit({ tickets: seed.tickets, users: seed.users }, "Restored sample tickets", {
+        sticky: true,
+      });
+    }
+  };
+
+  useEffect(() => {
+    const handleKeyDown = (event) => {
+      const isTyping = event.target.closest?.("input, textarea, select, dialog");
+      if (isTyping || editor || isPeopleOpen || event.ctrlKey || event.metaKey || event.altKey) {
+        return;
+      }
+      if (event.key === "/" && view === "board") {
+        event.preventDefault();
+        searchRef.current?.focus();
+      } else if (event.key.toLowerCase() === "n") {
+        event.preventDefault();
+        openCreate();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  });
 
   return (
-    <div className="kanban-shell">
-      <div className="board-topbar">
-        <div className="board-title-block">
-          <p className="board-eyebrow">Quick Sell Workspace</p>
-          <h1>Kanban Control Center</h1>
-          <p className="board-meta">
-            {totalTickets} tickets, {storageModeLabel}, last updated {lastUpdatedLabel}
-          </p>
-          <div className="board-chips">
-            <span className="board-chip">Group: {groupByLabel}</span>
-            <span className="board-chip">Sort: {sortByLabel}</span>
-            <span className="board-chip">Mode: {storageModeLabel}</span>
-          </div>
-        </div>
-        <button type="button" className="create-ticket-btn" onClick={() => openCreateModal()}>
-          <FontAwesomeIcon icon={faPlus} /> New Ticket
-        </button>
-      </div>
-
-      <div className="kanban-board">
-        <div className="navbar">
-          <button ref={buttonRef} className="display-button" onClick={() => setShowFilterPopup((prev) => !prev)}>
-            <FontAwesomeIcon icon={faSlidersH} /> Display
-            <FontAwesomeIcon icon={faChevronDown} />
-          </button>
-          {showFilterPopup && (
-            <div className="filter-popup" ref={popupRef}>
-              <Dropdown
-                label="Grouping"
-                options={[
-                  { label: "Status", value: "status" },
-                  { label: "User", value: "user" },
-                  { label: "Priority", value: "priority" },
-                ]}
-                selectedValue={groupBy}
-                onChange={handleSetGroupBy}
-              />
-              <Dropdown
-                label="Ordering"
-                options={[
-                  { label: "Manual", value: "manual" },
-                  { label: "Priority", value: "priority" },
-                  { label: "Title", value: "title" },
-                ]}
-                selectedValue={sortBy}
-                onChange={handleSetSortBy}
-              />
-              <Dropdown
-                label="Persistence"
-                options={[
-                  { label: "Local storage", value: STORAGE_MODES.LOCAL },
-                  { label: "Session storage", value: STORAGE_MODES.SESSION },
-                ]}
-                selectedValue={storageMode}
-                onChange={handleSetStorageMode}
-              />
-            </div>
-          )}
-        </div>
+    <div className="shell">
+      <BoardHeader
+        view={view}
+        tickets={tickets}
+        users={users}
+        tags={tags}
+        groupBy={groupBy}
+        sortBy={sortBy}
+        storageMode={storageMode}
+        filters={filters}
+        isFiltered={isFiltered}
+        searchRef={searchRef}
+        onFiltersChange={setFilters}
+        onClearFilters={() => setFilters(EMPTY_FILTERS)}
+        onGroupByChange={(value) => updateSettings({ groupBy: value })}
+        onSortByChange={(value) => updateSettings({ sortBy: value })}
+        onStorageModeChange={handleSetStorageMode}
+        onCreate={() => openCreate()}
+        onShowOverdue={() => showOnBoard({ due: "overdue" })}
+        onManagePeople={() => setIsPeopleOpen(true)}
+        onExport={handleExport}
+        onImport={handleImport}
+        onReset={handleReset}
+      />
+      {view === "board" ? (
         <BoardView
-          tickets={boardState.tickets}
-          users={usersWithAvatars}
+          tickets={tickets}
+          visibleTickets={visibleTickets}
+          isFiltered={isFiltered}
+          users={users}
           groupBy={groupBy}
           sortBy={sortBy}
-          onCreateInColumn={openCreateModal}
-          onEditTicket={openEditModal}
-          onDeleteTicket={handleDeleteTicket}
+          limits={limits}
+          collapsed={collapsed}
+          onCreateInColumn={openCreate}
+          onOpenTicket={openEdit}
           onMoveTicket={handleMoveTicket}
+          onSetLimit={(key, value) => updateSettings({ limits: { ...limits, [key]: value } })}
+          onToggleCollapsed={(key) =>
+            updateSettings({
+              collapsed: collapsed.includes(key)
+                ? collapsed.filter((item) => item !== key)
+                : [...collapsed, key],
+            })
+          }
         />
-      </div>
-      {ticketModalState.open && (
-        <TicketModal
-          users={boardState.users}
-          initialValues={ticketModalState.initialValues}
-          mode={ticketModalState.mode}
-          onClose={closeModal}
-          onSubmit={handleSubmitTicket}
+      ) : (
+        <InsightsView
+          tickets={tickets}
+          users={users}
+          onOpenTicket={openEdit}
+          onShowPerson={(userId) => showOnBoard({ users: [userId] })}
         />
       )}
+      {isPeopleOpen && (
+        <PeopleDrawer
+          users={users}
+          tickets={tickets}
+          onClose={() => setIsPeopleOpen(false)}
+          onSave={handleSavePeople}
+        />
+      )}
+      {editor && (
+        <TicketModal
+          ticketId={editor.ticketId}
+          users={users}
+          tags={tags}
+          initialValues={editor.initialValues}
+          history={editor.history}
+          onClose={closeEditor}
+          onSubmit={handleSubmitTicket}
+          onDelete={handleDeleteTicket}
+        />
+      )}
+      <Toast toast={toast} onUndo={handleUndo} onDismiss={dismissToast} />
     </div>
   );
 };

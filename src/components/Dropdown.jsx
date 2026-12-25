@@ -1,22 +1,19 @@
-import React from 'react';
+import React from "react";
 
-const Dropdown = ({ label, options, selectedValue, onChange }) => {
-  return (
-    <div className="filter-option">
-      <p className="filter-text">{label}</p>
-      <select
-        className="dropdown-select"
-        onChange={(e) => onChange(e.target.value)}
-        value={selectedValue}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-};
+/** Compact select. `active` marks it as currently narrowing the board. */
+const Dropdown = ({ label, options, selectedValue, onChange, active = false }) => (
+  <select
+    className={`select ${active ? "is-active" : ""}`}
+    aria-label={label}
+    value={selectedValue}
+    onChange={(event) => onChange(event.target.value)}
+  >
+    {options.map((option) => (
+      <option key={option.value} value={option.value}>
+        {option.label}
+      </option>
+    ))}
+  </select>
+);
 
 export default Dropdown;

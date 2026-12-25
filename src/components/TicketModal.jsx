@@ -1,147 +1,190 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { PRIORITY_ORDER, STATUS_ORDER } from "../utils/boardHelpers";
+import React, { useRef, useState } from "react";
+import Activity from "./Activity";
+import Checklist from "./Checklist";
+import Drawer from "./Drawer";
+import { createId, getPriorityLabel, STATUS_ORDER } from "../utils/boardHelpers";
 
-const DEFAULT_VALUES = {
-  title: "",
-  tag: "",
-  userId: "",
-  status: "Todo",
-  priority: 2,
-};
+const PRIORITY_CHOICES = [4, 3, 2, 1, 0];
 
-const TicketModal = ({ users, initialValues, mode, onClose, onSubmit }) => {
-  const [form, setForm] = useState(DEFAULT_VALUES);
-  const [errors, setErrors] = useState({});
+const TicketModal = ({
+  ticketId,
+  users,
+  tags,
+  initialValues,
+  history,
+  onClose,
+  onSubmit,
+  onDelete,
+}) => {
+  const [form, setForm] = useState(initialValues);
+  const [newStep, setNewStep] = useState("");
+  const [titleError, setTitleError] = useState("");
+  const titleRef = useRef(null);
+  const isEdit = Boolean(ticketId);
+  const isDirty =
+    newStep.trim() !== "" ||
+    Object.keys(initialValues).some((key) => form[key] !== initialValues[key]);
 
-  useEffect(() => {
-    const nextValues = {
-      ...DEFAULT_VALUES,
-      ...initialValues,
-    };
-    setForm(nextValues);
-    setErrors({});
-  }, [initialValues]);
-
-  const userOptions = useMemo(() => users.map((user) => ({ value: user.id, label: user.name })), [users]);
-
-  const validate = () => {
-    const nextErrors = {};
-    const title = form.title.trim();
-
-    if (!title) {
-      nextErrors.title = "Title is required.";
-    }
-
-    if (!userOptions.some((option) => option.value === form.userId)) {
-      nextErrors.userId = "Please select a valid user.";
-    }
-
-    if (!STATUS_ORDER.includes(form.status)) {
-      nextErrors.status = "Please select a valid status.";
-    }
-
-    if (!PRIORITY_ORDER.includes(Number(form.priority))) {
-      nextErrors.priority = "Please select a valid priority.";
-    }
-
-    setErrors(nextErrors);
-    return Object.keys(nextErrors).length === 0;
+  const setField = (field) => (event) => {
+    const { value } = event.target;
+    setForm((prev) => ({ ...prev, [field]: value }));
   };
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    if (!validate()) {
+  const setSteps = (checklist) => setForm((prev) => ({ ...prev, checklist }));
+
+  // A step typed but not added yet still counts when the ticket is saved.
+  const getStepsWithDraft = () =>
+    newStep.trim()
+      ? [...form.checklist, { id: createId("step"), text: newStep.trim(), done: false }]
+      : form.checklist;
+
+  const addStep = () => {
+    setSteps(getStepsWithDraft());
+    setNewStep("");
+  };
+
+  const handleSubmit = () => {
+    const title = form.title.trim();
+    if (!title) {
+      setTitleError("Give the ticket a title.");
+      titleRef.current.focus();
       return;
     }
 
     onSubmit({
       ...form,
-      title: form.title.trim(),
+      title,
       tag: form.tag.trim() || "General",
+      description: form.description.trim(),
       priority: Number(form.priority),
+      checklist: getStepsWithDraft()
+        .map((step) => ({ ...step, text: step.text.trim() }))
+        .filter((step) => step.text),
     });
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="ticket-modal" onClick={(event) => event.stopPropagation()}>
-        <div className="ticket-modal-header">
-          <h3>{mode === "edit" ? "Edit Ticket" : "Create Ticket"}</h3>
-        </div>
-        <form onSubmit={handleSubmit} className="ticket-form">
-          <label htmlFor="title">Title</label>
-          <input
-            id="title"
-            type="text"
-            value={form.title}
-            onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-            placeholder="Describe the task"
-          />
-          {errors.title && <p className="field-error">{errors.title}</p>}
+    <Drawer
+      title={isEdit ? ticketId : "New ticket"}
+      isDirty={isDirty}
+      discardMessage="Discard your changes to this ticket?"
+      submitLabel={isEdit ? "Save changes" : "Create ticket"}
+      extraAction={
+        isEdit && (
+          <button type="button" className="btn btn-danger" onClick={onDelete}>
+            Delete
+          </button>
+        )
+      }
+      initialFocusRef={titleRef}
+      onClose={onClose}
+      onSubmit={handleSubmit}
+    >
+      <div className="field">
+        <label htmlFor="title">Title</label>
+        <textarea
+          id="title"
+          ref={titleRef}
+          className="title-input"
+          rows={2}
+          value={form.title}
+          placeholder="What needs doing?"
+          aria-invalid={Boolean(titleError)}
+          aria-describedby={titleError ? "title-error" : undefined}
+          onChange={(event) => {
+            setTitleError("");
+            setField("title")(event);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+              event.currentTarget.form.requestSubmit();
+            }
+          }}
+        />
+        {titleError && (
+          <p className="field-error" id="title-error">
+            {titleError}
+          </p>
+        )}
+      </div>
 
+      <div className="field-grid">
+        <div className="field">
+          <label htmlFor="status">Status</label>
+          <select id="status" value={form.status} onChange={setField("status")}>
+            {STATUS_ORDER.map((status) => (
+              <option key={status}>{status}</option>
+            ))}
+          </select>
+        </div>
+
+        <div className="field">
+          <label htmlFor="priority">Priority</label>
+          <select id="priority" value={form.priority} onChange={setField("priority")}>
+            {PRIORITY_CHOICES.map((priority) => (
+              <option key={priority} value={priority}>
+                {getPriorityLabel(priority)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="field">
+          <label htmlFor="assignee">Assignee</label>
+          <select id="assignee" value={form.userId} onChange={setField("userId")}>
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="field">
+          <label htmlFor="dueDate">Due date</label>
+          <input id="dueDate" type="date" value={form.dueDate} onChange={setField("dueDate")} />
+        </div>
+
+        <div className="field">
           <label htmlFor="tag">Tag</label>
           <input
             id="tag"
             type="text"
+            list="known-tags"
             value={form.tag}
-            onChange={(event) => setForm((prev) => ({ ...prev, tag: event.target.value }))}
-            placeholder="Feature, Bug, Ops..."
+            placeholder="General"
+            onChange={setField("tag")}
           />
-
-          <label htmlFor="assignee">Assignee</label>
-          <select
-            id="assignee"
-            value={form.userId}
-            onChange={(event) => setForm((prev) => ({ ...prev, userId: event.target.value }))}
-          >
-            <option value="">Select user</option>
-            {userOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
+          <datalist id="known-tags">
+            {tags.map((tag) => (
+              <option key={tag} value={tag} />
             ))}
-          </select>
-          {errors.userId && <p className="field-error">{errors.userId}</p>}
-
-          <label htmlFor="status">Status</label>
-          <select
-            id="status"
-            value={form.status}
-            onChange={(event) => setForm((prev) => ({ ...prev, status: event.target.value }))}
-          >
-            {STATUS_ORDER.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
-          {errors.status && <p className="field-error">{errors.status}</p>}
-
-          <label htmlFor="priority">Priority</label>
-          <select
-            id="priority"
-            value={form.priority}
-            onChange={(event) => setForm((prev) => ({ ...prev, priority: event.target.value }))}
-          >
-            <option value={4}>Urgent</option>
-            <option value={3}>High</option>
-            <option value={2}>Medium</option>
-            <option value={1}>Low</option>
-            <option value={0}>No priority</option>
-          </select>
-          {errors.priority && <p className="field-error">{errors.priority}</p>}
-
-          <div className="ticket-form-actions">
-            <button type="button" className="ghost-btn" onClick={onClose}>
-              Cancel
-            </button>
-            <button type="submit" className="solid-btn">
-              {mode === "edit" ? "Save Changes" : "Create Ticket"}
-            </button>
-          </div>
-        </form>
+          </datalist>
+        </div>
       </div>
-    </div>
+
+      <div className="field">
+        <label htmlFor="description">Notes</label>
+        <textarea
+          id="description"
+          rows={5}
+          value={form.description}
+          placeholder="Context, links, what done looks like"
+          onChange={setField("description")}
+        />
+      </div>
+
+      <Checklist
+        steps={form.checklist}
+        draft={newStep}
+        onChange={setSteps}
+        onDraftChange={setNewStep}
+        onAdd={addStep}
+      />
+
+      {isEdit && <Activity history={history} />}
+    </Drawer>
   );
 };
 

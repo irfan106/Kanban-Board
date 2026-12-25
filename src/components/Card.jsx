@@ -1,88 +1,93 @@
-import React from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCircle, faEllipsis, faExclamation } from '@fortawesome/free-solid-svg-icons';
-import {
-  faAddressBook,
-  faCircleCheck,
-  faCircleHalfStroke,
-  faCircleXmark,
-} from '@fortawesome/free-solid-svg-icons';
-import './Card.css';
-import pHigh from '../assets/sig-high.png';
-import pMed from '../assets/sig-med.png';
-import pLow from '../assets/sig-low.png';
+import React from "react";
+import "./Card.css";
+import { CalendarIcon, ChecklistIcon, NoteIcon, PriorityIcon, StatusIcon } from "./Icons";
+import UserAvatar from "./UserAvatar";
+import { countDoneSteps, getPriorityLabel, getStatusTone } from "../utils/boardHelpers";
+import { getDueInfo } from "../utils/dates";
 
-function Card({ id, title, tag, priority, avatar, status, onEdit, onDelete }) {
-  const getStatusIcon = (status) => {
-    switch (status) {
-      case 'Backlog':
-        return <FontAwesomeIcon className='card-backlog-icon' icon={faAddressBook} />;
-      case 'Todo':
-        return <FontAwesomeIcon className='card-todo-icon' icon={faCircle} />;
-      case 'In progress':
-        return <FontAwesomeIcon className='card-in-progress-icon' icon={faCircleHalfStroke} />;
-      case 'Done':
-        return <FontAwesomeIcon className='card-done-icon' icon={faCircleCheck} />;
-      case 'Cancelled':
-        return <FontAwesomeIcon className='card-cancelled-icon' icon={faCircleXmark} />;
-      default:
-        return null;
+/** `groupBy` hides whatever the column heading already says. */
+const Card = ({ ticket, user, groupBy, className = "", onOpen, onShift, ...dragProps }) => {
+  const due = getDueInfo(ticket);
+  const closed = ticket.status === "Done" || ticket.status === "Cancelled";
+  const stepsLabel =
+    ticket.checklist.length > 0 &&
+    `${countDoneSteps(ticket.checklist)} of ${ticket.checklist.length} steps done`;
+  const summary = [
+    ticket.id,
+    ticket.title,
+    ticket.status,
+    getPriorityLabel(ticket.priority),
+    user?.name,
+    stepsLabel,
+    due && `${due.title}${due.tone === "late" ? `, ${due.label}` : ""}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const handleKeyDown = (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onOpen();
+    } else if (event.shiftKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+      event.preventDefault();
+      onShift(event.key === "ArrowLeft" ? -1 : 1);
     }
   };
 
   return (
-    <div className="task-card">
-      <div className="task-header">
-        <div className="task-id">{id}</div>
-        <div className="task-avatar">{avatar}</div>
+    <div
+      {...dragProps}
+      className={`card ${closed ? "is-closed" : ""} ${className}`}
+      data-ticket-id={ticket.id}
+      role="button"
+      tabIndex={0}
+      aria-label={summary}
+      onClick={onOpen}
+      onKeyDown={handleKeyDown}
+    >
+      <div className="card-top">
+        {groupBy !== "status" && (
+          <span
+            className="card-mark"
+            data-tone={getStatusTone(ticket.status)}
+            title={ticket.status}
+          >
+            <StatusIcon status={ticket.status} />
+          </span>
+        )}
+        <span className="card-id">{ticket.id}</span>
+        {stepsLabel && (
+          <span className="card-steps" title={stepsLabel}>
+            <ChecklistIcon />
+            {countDoneSteps(ticket.checklist)}/{ticket.checklist.length}
+          </span>
+        )}
+        {groupBy !== "priority" && (
+          <span className="card-priority" title={getPriorityLabel(ticket.priority)}>
+            <PriorityIcon priority={ticket.priority} />
+          </span>
+        )}
       </div>
-      <div className='task-title-row'>
-        {getStatusIcon(status)}
-        <div className="task-title">{title}</div>
-      </div>
-      <div className='tags'>
-        {priority === 0 && (
-          <div className="priority-icon-1">
-            <FontAwesomeIcon icon={faEllipsis} />
-          </div>
+
+      <p className="card-title">{ticket.title}</p>
+
+      <div className="card-details">
+        <span className="card-tag">{ticket.tag}</span>
+        {due && (
+          <span className={`card-due is-${due.tone}`} title={due.title}>
+            <CalendarIcon />
+            {due.label}
+          </span>
         )}
-        {priority === 1 && (
-          <div className="priority-icon-img">
-            <img src={pLow} alt="Low Priority" />
-          </div>
+        {ticket.description && (
+          <span className="card-note" title="Has notes">
+            <NoteIcon />
+          </span>
         )}
-        {priority === 2 && (
-          <div className="priority-icon-img">
-            <img src={pMed} alt="Medium Priority" />
-          </div>
-        )}
-        {priority === 3 && (
-          <div className="priority-icon-img">
-            <img src={pHigh} alt="High Priority" />
-          </div>
-        )}
-        {priority === 4 && (
-          <div className="priority-icon-2">
-            <FontAwesomeIcon icon={faExclamation} />
-          </div>
-        )}
-        <div className="task-tag">
-          <div className="circle-icon">
-            <FontAwesomeIcon icon={faCircle} />
-          </div>
-          <span className="task-tag-text">{tag}</span>
-        </div>
-      </div>
-      <div className="task-actions">
-        <button type="button" draggable={false} className="card-action-btn" onClick={onEdit}>
-          Edit
-        </button>
-        <button type="button" draggable={false} className="card-action-btn danger" onClick={onDelete}>
-          Delete
-        </button>
+        {groupBy !== "user" && user && <UserAvatar user={user} />}
       </div>
     </div>
   );
-}
+};
 
 export default Card;

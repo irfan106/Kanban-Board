@@ -1,16 +1,69 @@
-@import url('https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap');
+:root {
+  --surface: #ffffff;
+  --lane: #f4f5f7;
+  --hover: #eceef2;
+  --ink: #1c2430;
+  --ink-soft: #5b6574;
+  --line: #e1e4ea;
+  --line-strong: #c4cad4;
+  --accent: #2456d6;
+  --accent-deep: #1b45b0;
+  --accent-tint: #ebf0fd;
+  --danger: #b42a1c;
+  --warn: #875300;
+}
+
+/*
+  Colour is kept for small marks only: status icons and avatars.
+  mid: the icon. tint and strong: avatar background and initials.
+*/
+[data-tone="stone"] { --mid: #7d8796; --tint: #e6e9ee; --strong: #4a5463; }
+[data-tone="blue"] { --mid: #2f6fd0; --tint: #dde8fa; --strong: #1f4f9c; }
+[data-tone="gold"] { --mid: #c98a04; --tint: #f8ebc8; --strong: #7a5000; }
+[data-tone="green"] { --mid: #25855a; --tint: #d8eee2; --strong: #1a6040; }
+[data-tone="rose"] { --mid: #98a0ad; --tint: #e6e9ee; --strong: #4a5463; }
+[data-tone="red"] { --mid: #c23a22; --tint: #fae0da; --strong: #9b2b17; }
+[data-tone="orange"] { --mid: #5b6574; --tint: #fbe3d0; --strong: #8a430c; }
+[data-tone="plum"] { --mid: #8b4f86; --tint: #f0e0ee; --strong: #733a6e; }
+[data-tone="teal"] { --mid: #2b7f88; --tint: #d6ecee; --strong: #1d5f67; }
+
+* {
+  box-sizing: border-box;
+}
 
 body {
   margin: 0;
-  font-family: 'Sora', sans-serif;
-  color: #213547;
-  background:
-    radial-gradient(1200px 420px at 14% -6%, rgba(15, 123, 126, 0.14), transparent 60%),
-    radial-gradient(900px 360px at 85% -12%, rgba(223, 107, 45, 0.14), transparent 62%),
-    linear-gradient(180deg, #f4f8fc 0%, #eef3f9 100%);
-  min-height: 100vh;
+  background: var(--surface);
+  color: var(--ink);
+  font-family: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
 }
 
-code {
-  font-family: 'IBM Plex Mono', Consolas, 'Courier New', monospace;
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
 }
